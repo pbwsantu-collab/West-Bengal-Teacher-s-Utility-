@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Generate WB Teacher Icons</title>
+</head>
+<body style="text-align: center; font-family: sans-serif;">
+    <h2>WB Teacher Utility - Icon Generator</h2>
+    <p>Click any button to download the icon. Right-click and "Save Image As..." to save to your <code>icons/</code> folder.</p>
+    
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin-top: 20px;">
+        <!-- 48x48 -->
+        <div>
+            <canvas id="icon-48" width="48" height="48"></canvas>
+            <br><a download="icon-48x48.png" onclick="downloadCanvas('icon-48', 'icon-48x48.png')">📥 Download 48x48</a>
+        </div>
+        <!-- 72x72 -->
+        <div>
+            <canvas id="icon-72" width="72" height="72"></canvas>
+            <br><a download="icon-72x72.png" onclick="downloadCanvas('icon-72', 'icon-72x72.png')">📥 Download 72x72</a>
+        </div>
+        <!-- 96x96 -->
+        <div>
+            <canvas id="icon-96" width="96" height="96"></canvas>
+            <br><a download="icon-96x96.png" onclick="downloadCanvas('icon-96', 'icon-96x96.png')">📥 Download 96x96</a>
+        </div>
+        <!-- 128x128 -->
+        <div>
+            <canvas id="icon-128" width="128" height="128"></canvas>
+            <br><a download="icon-128x128.png" onclick="downloadCanvas('icon-128', 'icon-128x128.png')">📥 Download 128x128</a>
+        </div>
+        <!-- 144x144 -->
+        <div>
+            <canvas id="icon-144" width="144" height="144"></canvas>
+            <br><a download="icon-144x144.png" onclick="downloadCanvas('icon-144', 'icon-144x144.png')">📥 Download 144x144</a>
+        </div>
+        <!-- 152x152 -->
+        <div>
+            <canvas id="icon-152" width="152" height="152"></canvas>
+            <br><a download="icon-152x152.png" onclick="downloadCanvas('icon-152', 'icon-152x152.png')">📥 Download 152x152</a>
+        </div>
+        <!-- 192x192 -->
+        <div>
+            <canvas id="icon-192" width="192" height="192"></canvas>
+            <br><a download="icon-192x192.png" onclick="downloadCanvas('icon-192', 'icon-192x192.png')">📥 Download 192x192</a>
+        </div>
+        <!-- 256x256 -->
+        <div>
+            <canvas id="icon-256" width="256" height="256"></canvas>
+            <br><a download="icon-256x256.png" onclick="downloadCanvas('icon-256', 'icon-256x256.png')">📥 Download 256x256</a>
+        </div>
+        <!-- 384x384 -->
+        <div>
+            <canvas id="icon-384" width="384" height="384"></canvas>
+            <br><a download="icon-384x384.png" onclick="downloadCanvas('icon-384', 'icon-384x384.png')">📥 Download 384x384</a>
+        </div>
+        <!-- 512x512 -->
+        <div>
+            <canvas id="icon-512" width="512" height="512"></canvas>
+            <br><a download="icon-512x512.png" onclick="downloadCanvas('icon-512', 'icon-512x512.png')">📥 Download 512x512</a>
+        </div>
+    </div>
+
+    <script>
+        // Draw the icon on all canvases
+        const sizes = [48, 72, 96, 128, 144, 152, 192, 256, 384, 512];
+        sizes.forEach(size => {
+            const canvas = document.getElementById(`icon-${size}`);
+            const ctx = canvas.getContext('2d');
+            
+            // Background
+            ctx.fillStyle = '#1e3a5f'; // Dark blue
+            ctx.fillRect(0, 0, size, size);
+            
+            // Border
+            ctx.strokeStyle = '#2a5298';
+            ctx.lineWidth = size * 0.03;
+            ctx.strokeRect(size * 0.05, size * 0.05, size * 0.9, size * 0.9);
+            
+            // Text
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${size * 0.35}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('WB', size/2, size/2 - size*0.05);
+            
+            ctx.font = `${size * 0.12}px sans-serif`;
+            ctx.fillText('Teacher', size/2, size/2 + size*0.25);
+        });
+
+        // Download function
+        function downloadCanvas(id, filename) {
+            const canvas = document.getElementById(id);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+  </html>
