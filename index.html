@@ -1,63 +1,237 @@
-// ============================================================
-// UPDATED APPLICATION CREATOR WITH PROPER ADDRESSING
-// ============================================================
-function ApplicationCreator() {
-    const navigate = useNavigate();
-    const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
-        defaultValues: {
-            type: 'CL',
-            teacherName: '',
-            designation: '',
-            school: '',
-            fromDate: '',
-            toDate: '',
-            reason: '',
-            childName: '',
-            childAge: '',
-            customTitle: '',
-            customBody: '',
-            // New addressing fields
-            addressTo: 'headmaster', // 'headmaster' or 'administrator'
-            headmasterName: '',
-            administratorName: '',
-            throughHeadmaster: false
-        }
-    });
-    const [generatedText, setGeneratedText] = useState('');
-    const [editableText, setEditableText] = useState('');
-    const [isEditing, setIsEditing] = useState(false);
-    const [showPreview, setShowPreview] = useState(false);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes" />
+    <title>WB Teacher Utility</title>
+    <meta name="description" content="Professional PWA for West Bengal Teachers - Applications, Salary, Tax, Benefits" />
+    <meta name="theme-color" content="#1e3a5f" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    
+    <!-- SheetJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
-    // Define which applications go to Headmaster vs Administrator
-    const getAddressFormat = (type, data) => {
-        const headmasterAddress = `To,\nThe Headmaster/Headmistress,\n${data.school || '____________________'}`;
-        const administratorAddress = `To,\nThe Administrator,\n${data.school || '____________________'}\n\nThrough: The Headmaster/Headmistress,\n${data.school || '____________________'}`;
-        
-        // Applications that should go through Headmaster to Administrator
-        const throughHeadmaster = ['NOC', 'EXTENSION', 'CUSTOM', 'GENERAL'];
-        
-        if (data.addressTo === 'administrator' || throughHeadmaster.includes(type)) {
-            return {
-                address: administratorAddress,
-                through: true,
-                note: 'Through Headmaster to Administrator'
-            };
-        } else {
-            return {
-                address: headmasterAddress,
-                through: false,
-                note: 'Direct to Headmaster'
-            };
-        }
-    };
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .gov-bg { background: linear-gradient(135deg, #1e3a5f 0%, #2a5298 100%); }
+        .gov-card { border-left: 4px solid #1e3a5f; transition: all 0.2s; }
+        .gov-card:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .module-btn { min-height: 120px; transition: all 0.3s; }
+        .module-btn:hover { transform: scale(1.02); }
+        .dark-mode { background-color: #1a1a2e; color: #e0e0e0; }
+        .dark-mode .gov-card { background-color: #2d2d44; border-left-color: #4a7ab5; color: #e0e0e0; }
+        .dark-mode input, .dark-mode select, .dark-mode textarea { background-color: #2d2d44; color: #e0e0e0; border-color: #4a4a6a; }
+        .dark-mode .bg-white { background-color: #2d2d44 !important; }
+        .dark-mode .text-gray-700 { color: #c0c0d0 !important; }
+        .focus-ring:focus { outline: 3px solid #fbbf24; outline-offset: 2px; }
+        @media print { .no-print { display: none !important; } .print-only { display: block !important; } }
+        .print-only { display: none; }
+        @media (max-width: 640px) { .module-btn { min-height: 80px; } h1 { font-size: 1.5rem; } }
+        .benefit-badge { background: #fbbf24; color: #1e3a5f; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
 
-    const applicationTemplates = {
-        CL: {
-            title: 'Application for Casual Leave',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('CL', data);
-                return `
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(() => console.log('SW registered'))
+                .catch(() => console.log('SW registration failed'));
+        }
+    </script>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/react-router-dom@6.20.0/dist/react-router-dom.min.js"></script>
+    <script src="https://unpkg.com/react-hook-form@7.47.0/dist/index.umd.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, createContext, useContext } = React;
+        const { HashRouter, Routes, Route, Link, useNavigate, useParams } = ReactRouterDOM;
+        const { useForm, Controller } = ReactHookForm;
+
+        // ============================================================
+        // DATA STORE
+        // ============================================================
+        class DataStore {
+            constructor() {
+                this.db = null;
+                this.useLocal = !window.indexedDB;
+                this.init();
+            }
+
+            async init() {
+                if (this.useLocal) return;
+                try {
+                    const request = indexedDB.open('WBTeacherDB', 2);
+                    request.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains('applications')) {
+                            db.createObjectStore('applications', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('salaryRecords')) {
+                            db.createObjectStore('salaryRecords', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('taxRecords')) {
+                            db.createObjectStore('taxRecords', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('benefits')) {
+                            db.createObjectStore('benefits', { keyPath: 'id' });
+                        }
+                        if (!db.objectStoreNames.contains('settings')) {
+                            db.createObjectStore('settings', { keyPath: 'key' });
+                        }
+                    };
+                    this.db = await new Promise((resolve, reject) => {
+                        request.onsuccess = () => resolve(request.result);
+                        request.onerror = () => reject(request.error);
+                    });
+                } catch (e) {
+                    console.warn('IndexedDB fallback to localStorage', e);
+                    this.useLocal = true;
+                }
+            }
+
+            async save(store, data) {
+                if (this.useLocal) {
+                    const key = `wb_${store}`;
+                    const existing = JSON.parse(localStorage.getItem(key) || '[]');
+                    const idx = existing.findIndex(item => item.id === data.id);
+                    if (idx >= 0) existing[idx] = data; else existing.push(data);
+                    localStorage.setItem(key, JSON.stringify(existing));
+                    return data;
+                }
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction(store, 'readwrite');
+                    const req = tx.objectStore(store).put(data);
+                    req.onsuccess = () => resolve(data);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            async getAll(store) {
+                if (this.useLocal) {
+                    const key = `wb_${store}`;
+                    return JSON.parse(localStorage.getItem(key) || '[]');
+                }
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction(store, 'readonly');
+                    const req = tx.objectStore(store).getAll();
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            async delete(store, id) {
+                if (this.useLocal) {
+                    const key = `wb_${store}`;
+                    let items = JSON.parse(localStorage.getItem(key) || '[]');
+                    items = items.filter(item => item.id !== id);
+                    localStorage.setItem(key, JSON.stringify(items));
+                    return true;
+                }
+                return new Promise((resolve, reject) => {
+                    const tx = this.db.transaction(store, 'readwrite');
+                    const req = tx.objectStore(store).delete(id);
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+        }
+
+        const store = new DataStore();
+
+        // ============================================================
+        // UTILITY FUNCTIONS
+        // ============================================================
+        const generateId = () => Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        const formatCurrency = (amount) => {
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount);
+        };
+        const formatDate = (date) => {
+            if (!date) return '';
+            return new Date(date).toLocaleDateString('en-IN', {
+                day: '2-digit', month: 'short', year: 'numeric'
+            });
+        };
+
+        // ============================================================
+        // MODULE 1: APPLICATION CREATOR (WITH YOUR CODE)
+        // ============================================================
+        function ApplicationCreator() {
+            const navigate = useNavigate();
+            const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
+                defaultValues: {
+                    type: 'CL',
+                    teacherName: '',
+                    designation: '',
+                    school: '',
+                    fromDate: '',
+                    toDate: '',
+                    reason: '',
+                    childName: '',
+                    childAge: '',
+                    customTitle: '',
+                    customBody: '',
+                    addressTo: 'headmaster',
+                    headmasterName: '',
+                    administratorName: '',
+                    throughHeadmaster: false
+                }
+            });
+            const [generatedText, setGeneratedText] = useState('');
+            const [editableText, setEditableText] = useState('');
+            const [isEditing, setIsEditing] = useState(false);
+            const [showPreview, setShowPreview] = useState(false);
+
+            const getAddressFormat = (type, data) => {
+                const headmasterAddress = `To,\nThe Headmaster/Headmistress,\n${data.school || '____________________'}`;
+                const administratorAddress = `To,\nThe Administrator,\n${data.school || '____________________'}\n\nThrough: The Headmaster/Headmistress,\n${data.school || '____________________'}`;
+                
+                const throughHeadmaster = ['NOC', 'EXTENSION', 'CUSTOM', 'GENERAL'];
+                
+                if (data.addressTo === 'administrator' || throughHeadmaster.includes(type)) {
+                    return {
+                        address: administratorAddress,
+                        through: true,
+                        note: 'Through Headmaster to Administrator'
+                    };
+                } else {
+                    return {
+                        address: headmasterAddress,
+                        through: false,
+                        note: 'Direct to Headmaster'
+                    };
+                }
+            };
+
+            const applicationTemplates = {
+                CL: {
+                    title: 'Application for Casual Leave',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('CL', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Casual Leave
@@ -75,15 +249,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        ML: {
-            title: 'Application for Medical Leave',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('ML', data);
-                return `
+                        `
+                    }
+                },
+                ML: {
+                    title: 'Application for Medical Leave',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('ML', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Medical Leave
@@ -101,15 +275,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        EL: {
-            title: 'Application for Earned Leave',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('EL', data);
-                return `
+                        `
+                    }
+                },
+                EL: {
+                    title: 'Application for Earned Leave',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('EL', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Earned Leave
@@ -127,15 +301,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        HPL: {
-            title: 'Application for Half Pay Leave',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('HPL', data);
-                return `
+                        `
+                    }
+                },
+                HPL: {
+                    title: 'Application for Half Pay Leave',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('HPL', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Half Pay Leave
@@ -153,15 +327,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        EXTENSION: {
-            title: 'Application for Leave Extension',
-            addressType: 'administrator',
-            template: (data) => {
-                const addr = getAddressFormat('EXTENSION', data);
-                return `
+                        `
+                    }
+                },
+                EXTENSION: {
+                    title: 'Application for Leave Extension',
+                    addressType: 'administrator',
+                    template: (data) => {
+                        const addr = getAddressFormat('EXTENSION', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Leave Extension
@@ -179,15 +353,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        JOINING: {
-            title: 'Joining Report',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('JOINING', data);
-                return `
+                        `
+                    }
+                },
+                JOINING: {
+                    title: 'Joining Report',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('JOINING', data);
+                        return `
 ${addr.address}
 
 Subject: Joining Report
@@ -204,15 +378,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        NOC: {
-            title: 'No Objection Certificate (NOC) Application',
-            addressType: 'administrator',
-            template: (data) => {
-                const addr = getAddressFormat('NOC', data);
-                return `
+                        `
+                    }
+                },
+                NOC: {
+                    title: 'No Objection Certificate (NOC) Application',
+                    addressType: 'administrator',
+                    template: (data) => {
+                        const addr = getAddressFormat('NOC', data);
+                        return `
 ${addr.address}
 
 Subject: Application for No Objection Certificate (NOC)
@@ -229,15 +403,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        CCL: {
-            title: 'Application for Child Care Leave',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('CCL', data);
-                return `
+                        `
+                    }
+                },
+                CCL: {
+                    title: 'Application for Child Care Leave',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('CCL', data);
+                        return `
 ${addr.address}
 
 Subject: Application for Child Care Leave
@@ -260,15 +434,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        GENERAL: {
-            title: 'General Application to Headmaster/Headmistress',
-            addressType: 'headmaster',
-            template: (data) => {
-                const addr = getAddressFormat('GENERAL', data);
-                return `
+                        `
+                    }
+                },
+                GENERAL: {
+                    title: 'General Application to Headmaster/Headmistress',
+                    addressType: 'headmaster',
+                    template: (data) => {
+                        const addr = getAddressFormat('GENERAL', data);
+                        return `
 ${addr.address}
 
 Subject: ${data.customTitle || 'General Application'}
@@ -284,15 +458,15 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        },
-        CUSTOM: {
-            title: 'Custom Application',
-            addressType: 'administrator',
-            template: (data) => {
-                const addr = getAddressFormat('CUSTOM', data);
-                return `
+                        `
+                    }
+                },
+                CUSTOM: {
+                    title: 'Custom Application',
+                    addressType: 'administrator',
+                    template: (data) => {
+                        const addr = getAddressFormat('CUSTOM', data);
+                        return `
 ${addr.address}
 
 Subject: ${data.customTitle || 'Application'}
@@ -305,25 +479,23 @@ Yours faithfully,
 ${data.teacherName || '____________________'}
 ${data.designation || '____________________'}
 Date: ${formatDate(new Date())}
-                `
-            }
-        }
-    };
+                        `
+                    }
+                }
+            };
 
-    const onSubmit = (data) => {
-        const type = data.type;
-        const days = data.fromDate && data.toDate ? 
-            Math.ceil((new Date(data.toDate) - new Date(data.fromDate)) / (1000 * 60 * 60 * 24)) + 1 : 
-            0;
-        const templateData = { ...data, days };
-        let text = '';
-        
-        // Get template based on type
-        if (applicationTemplates[type]) {
-            text = applicationTemplates[type].template(templateData);
-        } else {
-            // Fallback
-            text = `
+            const onSubmit = (data) => {
+                const type = data.type;
+                const days = data.fromDate && data.toDate ? 
+                    Math.ceil((new Date(data.toDate) - new Date(data.fromDate)) / (1000 * 60 * 60 * 24)) + 1 : 
+                    0;
+                const templateData = { ...data, days };
+                let text = '';
+                
+                if (applicationTemplates[type]) {
+                    text = applicationTemplates[type].template(templateData);
+                } else {
+                    text = `
 To,\nThe Headmaster/Headmistress,\n${data.school || '____________________'}\n\n
 Subject: Application\n\n
 Sir/Madam,\n
@@ -333,263 +505,1199 @@ Yours faithfully,\n
 ${data.teacherName || '____________________'}\n
 ${data.designation || '____________________'}\n
 Date: ${formatDate(new Date())}
-            `;
-        }
-        
-        setGeneratedText(text);
-        setEditableText(text);
-        setIsEditing(false);
-        setShowPreview(true);
-    };
+                    `;
+                }
+                
+                setGeneratedText(text);
+                setEditableText(text);
+                setIsEditing(false);
+                setShowPreview(true);
+            };
 
-    const handlePrint = () => { window.print(); };
+            const handlePrint = () => { window.print(); };
+            const handleDownloadPDF = () => {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                const lines = editableText.split('\n');
+                let y = 20;
+                lines.forEach(line => {
+                    if (line.trim() === '') y += 4;
+                    else {
+                        doc.text(line.trim(), 10, y);
+                        y += 8;
+                    }
+                });
+                doc.save('application.pdf');
+            };
+            const handleShare = (platform) => {
+                const text = editableText;
+                if (platform === 'whatsapp') {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
+                } else if (platform === 'email') {
+                    window.location.href = `mailto:?subject=Application&body=${encodeURIComponent(text)}`;
+                }
+            };
+            const handleSave = async () => {
+                const appData = {
+                    id: generateId(),
+                    type: watch('type'),
+                    teacherName: watch('teacherName'),
+                    designation: watch('designation'),
+                    school: watch('school'),
+                    fromDate: watch('fromDate'),
+                    toDate: watch('toDate'),
+                    reason: watch('reason'),
+                    childName: watch('childName'),
+                    childAge: watch('childAge'),
+                    addressTo: watch('addressTo'),
+                    headmasterName: watch('headmasterName'),
+                    administratorName: watch('administratorName'),
+                    throughHeadmaster: watch('throughHeadmaster'),
+                    content: editableText,
+                    createdAt: new Date().toISOString()
+                };
+                await store.save('applications', appData);
+                alert('Application saved successfully!');
+            };
 
-    const handleDownloadPDF = () => {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-        const lines = editableText.split('\n');
-        let y = 20;
-        lines.forEach(line => {
-            if (line.trim() === '') y += 4;
-            else {
-                doc.text(line.trim(), 10, y);
-                y += 8;
-            }
-        });
-        doc.save('application.pdf');
-    };
+            const type = watch('type');
+            const showCustomFields = type === 'CUSTOM' || type === 'GENERAL';
+            const showChildCareFields = type === 'CCL';
+            const addressType = applicationTemplates[type]?.addressType || 'headmaster';
 
-    const handleShare = (platform) => {
-        const text = editableText;
-        if (platform === 'whatsapp') {
-            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
-        } else if (platform === 'email') {
-            window.location.href = `mailto:?subject=Application&body=${encodeURIComponent(text)}`;
-        }
-    };
-
-    const handleSave = async () => {
-        const appData = {
-            id: generateId(),
-            type: watch('type'),
-            teacherName: watch('teacherName'),
-            designation: watch('designation'),
-            school: watch('school'),
-            fromDate: watch('fromDate'),
-            toDate: watch('toDate'),
-            reason: watch('reason'),
-            childName: watch('childName'),
-            childAge: watch('childAge'),
-            addressTo: watch('addressTo'),
-            headmasterName: watch('headmasterName'),
-            administratorName: watch('administratorName'),
-            throughHeadmaster: watch('throughHeadmaster'),
-            content: editableText,
-            createdAt: new Date().toISOString()
-        };
-        await store.save('applications', appData);
-        alert('Application saved successfully!');
-    };
-
-    const type = watch('type');
-    const showCustomFields = type === 'CUSTOM' || type === 'GENERAL';
-    const showChildCareFields = type === 'CCL';
-    const showAddressFields = true; // Always show addressing options
-    const addressType = applicationTemplates[type]?.addressType || 'headmaster';
-
-    return (
-        <div className="max-w-4xl mx-auto p-4 sm:p-6">
-            <h2 className="text-2xl font-bold text-[#1e3a5f] mb-6 flex items-center gap-2">
-                <i className="fas fa-file-alt"></i> Application Creator
-            </h2>
-
-            <div className="mb-4 bg-green-50 dark:bg-green-900/30 p-4 rounded-lg border border-green-200 dark:border-green-700">
-                <p className="text-sm text-green-800 dark:text-green-200">
-                    <i className="fas fa-edit mr-2"></i>
-                    <strong>Editable Addressing:</strong> After generating, you can edit the entire application including the address format!
-                </p>
-            </div>
-
-            {!showPreview ? (
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 bg-white p-6 rounded-lg shadow-md gov-card">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">Application Type</label>
-                        <select {...register('type')} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]">
-                            <option value="CL">Casual Leave (CL) - To Headmaster</option>
-                            <option value="ML">Medical Leave (ML) - To Headmaster</option>
-                            <option value="EL">Earned Leave (EL) - To Headmaster</option>
-                            <option value="HPL">Half Pay Leave (HPL) - To Headmaster</option>
-                            <option value="EXTENSION">Leave Extension - Through Headmaster</option>
-                            <option value="JOINING">Joining Report - To Headmaster</option>
-                            <option value="NOC">NOC - Through Headmaster</option>
-                            <option value="CCL" style={{backgroundColor: '#d1fae5', fontWeight: 'bold'}}>
-                                Child Care Leave (CCL) 👶 - To Headmaster
-                            </option>
-                            <option value="GENERAL">General Application - To Headmaster</option>
-                            <option value="CUSTOM">Custom Application - Through Headmaster</option>
-                        </select>
+            return (
+                <div className="max-w-4xl mx-auto p-4 sm:p-6">
+                    <h2 className="text-2xl font-bold text-[#1e3a5f] mb-6 flex items-center gap-2">
+                        <i className="fas fa-file-alt"></i> Application Creator
+                    </h2>
+                    <div className="mb-4 bg-green-50 dark:bg-green-900/30 p-4 rounded-lg border border-green-200 dark:border-green-700">
+                        <p className="text-sm text-green-800 dark:text-green-200">
+                            <i className="fas fa-edit mr-2"></i>
+                            <strong>Editable Addressing:</strong> After generating, you can edit the entire application including the address format!
+                        </p>
                     </div>
 
-                    {/* Address Configuration */}
-                    <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                            <i className="fas fa-address-card mr-2"></i> Address Configuration
-                        </h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {!showPreview ? (
+                        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 bg-white p-6 rounded-lg shadow-md gov-card">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Address To</label>
-                                <select {...register('addressTo')} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]">
-                                    <option value="headmaster">Headmaster/Headmistress (Direct)</option>
-                                    <option value="administrator">Administrator (Through Headmaster)</option>
+                                <label className="block text-sm font-medium text-gray-700">Application Type</label>
+                                <select {...register('type')} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]">
+                                    <option value="CL">Casual Leave (CL) - To Headmaster</option>
+                                    <option value="ML">Medical Leave (ML) - To Headmaster</option>
+                                    <option value="EL">Earned Leave (EL) - To Headmaster</option>
+                                    <option value="HPL">Half Pay Leave (HPL) - To Headmaster</option>
+                                    <option value="EXTENSION">Leave Extension - Through Headmaster</option>
+                                    <option value="JOINING">Joining Report - To Headmaster</option>
+                                    <option value="NOC">NOC - Through Headmaster</option>
+                                    <option value="CCL" style={{backgroundColor: '#d1fae5', fontWeight: 'bold'}}>
+                                        Child Care Leave (CCL) 👶 - To Headmaster
+                                    </option>
+                                    <option value="GENERAL">General Application - To Headmaster</option>
+                                    <option value="CUSTOM">Custom Application - Through Headmaster</option>
                                 </select>
-                                <p className="text-xs text-gray-500 mt-1">
-                                    {addressType === 'headmaster' ? 'Default: To Headmaster' : 'Default: Through Headmaster'}
-                                </p>
                             </div>
+
+                            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                                <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                    <i className="fas fa-address-card mr-2"></i> Address Configuration
+                                </h4>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Address To</label>
+                                        <select {...register('addressTo')} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]">
+                                            <option value="headmaster">Headmaster/Headmistress (Direct)</option>
+                                            <option value="administrator">Administrator (Through Headmaster)</option>
+                                        </select>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            {addressType === 'headmaster' ? 'Default: To Headmaster' : 'Default: Through Headmaster'}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Headmaster/Headmistress Name (Optional)</label>
+                                        <input {...register('headmasterName')} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                            placeholder="Name of Headmaster" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Teacher Name</label>
+                                    <input {...register('teacherName', { required: 'Name is required' })} 
+                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                        placeholder="Full name" />
+                                    {errors.teacherName && <span className="text-red-500 text-sm">{errors.teacherName.message}</span>}
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Designation</label>
+                                    <input {...register('designation', { required: 'Designation is required' })} 
+                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                        placeholder="Assistant Teacher / Headmaster" />
+                                </div>
+                            </div>
+
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Headmaster/Headmistress Name (Optional)</label>
-                                <input {...register('headmasterName')} 
+                                <label className="block text-sm font-medium text-gray-700">School Name</label>
+                                <input {...register('school', { required: 'School name is required' })} 
                                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                    placeholder="Name of Headmaster" />
+                                    placeholder="School name" />
                             </div>
-                        </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Teacher Name</label>
-                            <input {...register('teacherName', { required: 'Name is required' })} 
-                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                placeholder="Full name" />
-                            {errors.teacherName && <span className="text-red-500 text-sm">{errors.teacherName.message}</span>}
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Designation</label>
-                            <input {...register('designation', { required: 'Designation is required' })} 
-                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                placeholder="Assistant Teacher / Headmaster" />
-                        </div>
-                    </div>
+                            {!showCustomFields && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">From Date</label>
+                                        <input type="date" {...register('fromDate', { required: 'From date is required' })} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">To Date</label>
+                                        <input type="date" {...register('toDate', { required: 'To date is required' })} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" />
+                                    </div>
+                                </div>
+                            )}
 
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">School Name</label>
-                        <input {...register('school', { required: 'School name is required' })} 
-                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                            placeholder="School name" />
-                    </div>
+                            {showChildCareFields && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-blue-50 dark:bg-blue-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Child Name</label>
+                                        <input {...register('childName', { required: 'Child name is required for CCL' })} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                            placeholder="Child's full name" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Child Age (years)</label>
+                                        <input type="number" {...register('childAge', { required: 'Child age is required' })} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                            placeholder="Age in years" />
+                                    </div>
+                                </div>
+                            )}
 
-                    {!showCustomFields && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">From Date</label>
-                                <input type="date" {...register('fromDate', { required: 'From date is required' })} 
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">To Date</label>
-                                <input type="date" {...register('toDate', { required: 'To date is required' })} 
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" />
-                            </div>
-                        </div>
-                    )}
-
-                    {showChildCareFields && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-blue-50 dark:bg-blue-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">Child Name</label>
-                                <input {...register('childName', { required: 'Child name is required for CCL' })} 
+                                <label className="block text-sm font-medium text-gray-700">Reason</label>
+                                <textarea {...register('reason')} 
                                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                    placeholder="Child's full name" />
+                                    rows="2" placeholder="Reason for application" />
                             </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">Child Age (years)</label>
-                                <input type="number" {...register('childAge', { required: 'Child age is required' })} 
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                    placeholder="Age in years" />
-                            </div>
-                        </div>
-                    )}
 
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700">Reason</label>
-                        <textarea {...register('reason')} 
-                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                            rows="2" placeholder="Reason for application" />
-                    </div>
+                            {showCustomFields && (
+                                <>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Subject/Title</label>
+                                        <input {...register('customTitle')} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                            placeholder="Enter subject" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Body Content</label>
+                                        <textarea {...register('customBody')} 
+                                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
+                                            rows="4" placeholder="Enter detailed application content" />
+                                    </div>
+                                </>
+                            )}
 
-                    {showCustomFields && (
-                        <>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">Subject/Title</label>
-                                <input {...register('customTitle')} 
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                    placeholder="Enter subject" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">Body Content</label>
-                                <textarea {...register('customBody')} 
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-[#1e3a5f]" 
-                                    rows="4" placeholder="Enter detailed application content" />
-                            </div>
-                        </>
-                    )}
-
-                    <button type="submit" className="w-full bg-[#1e3a5f] text-white py-3 rounded-lg hover:bg-[#2a5298] transition font-semibold">
-                        <i className="fas fa-magic mr-2"></i> Generate Application
-                    </button>
-                </form>
-            ) : (
-                <div className="bg-white p-6 rounded-lg shadow-md">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-semibold text-[#1e3a5f]">Preview & Edit</h3>
-                        <div className="flex gap-2 flex-wrap">
-                            <button onClick={() => setIsEditing(!isEditing)} className="px-3 py-1 bg-[#1e3a5f] text-white rounded text-sm">
-                                <i className={`fas ${isEditing ? 'fa-eye' : 'fa-edit'} mr-1`}></i> {isEditing ? 'Preview' : 'Edit'}
+                            <button type="submit" className="w-full bg-[#1e3a5f] text-white py-3 rounded-lg hover:bg-[#2a5298] transition font-semibold">
+                                <i className="fas fa-magic mr-2"></i> Generate Application
                             </button>
-                            <button onClick={handleSave} className="px-3 py-1 bg-green-600 text-white rounded text-sm">
-                                <i className="fas fa-save mr-1"></i> Save
-                            </button>
-                        </div>
-                    </div>
-
-                    {isEditing ? (
-                        <textarea 
-                            value={editableText} 
-                            onChange={(e) => setEditableText(e.target.value)}
-                            className="w-full h-96 p-3 border rounded focus:ring-[#1e3a5f] font-mono text-sm"
-                            placeholder="Edit the entire application including address format..."
-                        />
+                        </form>
                     ) : (
-                        <pre className="whitespace-pre-wrap font-serif bg-gray-50 p-4 rounded text-sm leading-relaxed">
-                            {editableText}
-                        </pre>
-                    )}
+                        <div className="bg-white p-6 rounded-lg shadow-md">
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-lg font-semibold text-[#1e3a5f]">Preview & Edit</h3>
+                                <div className="flex gap-2 flex-wrap">
+                                    <button onClick={() => setIsEditing(!isEditing)} className="px-3 py-1 bg-[#1e3a5f] text-white rounded text-sm">
+                                        <i className={`fas ${isEditing ? 'fa-eye' : 'fa-edit'} mr-1`}></i> {isEditing ? 'Preview' : 'Edit'}
+                                    </button>
+                                    <button onClick={handleSave} className="px-3 py-1 bg-green-600 text-white rounded text-sm">
+                                        <i className="fas fa-save mr-1"></i> Save
+                                    </button>
+                                </div>
+                            </div>
 
-                    <div className="flex flex-wrap gap-3 mt-4 no-print">
-                        <button onClick={handlePrint} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-800">
-                            <i className="fas fa-print mr-2"></i> Print
-                        </button>
-                        <button onClick={handleDownloadPDF} className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
-                            <i className="fas fa-file-pdf mr-2"></i> Download PDF
-                        </button>
-                        <button onClick={() => handleShare('whatsapp')} className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
-                            <i className="fab fa-whatsapp mr-2"></i> WhatsApp
-                        </button>
-                        <button onClick={() => handleShare('email')} className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
-                            <i className="fas fa-envelope mr-2"></i> Email
-                        </button>
-                        <button onClick={() => setShowPreview(false)} className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
-                            <i className="fas fa-arrow-left mr-2"></i> Back
-                        </button>
+                            {isEditing ? (
+                                <textarea 
+                                    value={editableText} 
+                                    onChange={(e) => setEditableText(e.target.value)}
+                                    className="w-full h-96 p-3 border rounded focus:ring-[#1e3a5f] font-mono text-sm"
+                                    placeholder="Edit the entire application including address format..."
+                                />
+                            ) : (
+                                <pre className="whitespace-pre-wrap font-serif bg-gray-50 p-4 rounded text-sm leading-relaxed">
+                                    {editableText}
+                                </pre>
+                            )}
+
+                            <div className="flex flex-wrap gap-3 mt-4 no-print">
+                                <button onClick={handlePrint} className="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-800">
+                                    <i className="fas fa-print mr-2"></i> Print
+                                </button>
+                                <button onClick={handleDownloadPDF} className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
+                                    <i className="fas fa-file-pdf mr-2"></i> Download PDF
+                                </button>
+                                <button onClick={() => handleShare('whatsapp')} className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                                    <i className="fab fa-whatsapp mr-2"></i> WhatsApp
+                                </button>
+                                <button onClick={() => handleShare('email')} className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                    <i className="fas fa-envelope mr-2"></i> Email
+                                </button>
+                                <button onClick={() => setShowPreview(false)} className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+                                    <i className="fas fa-arrow-left mr-2"></i> Back
+                                </button>
+                            </div>
+                            
+                            <div className="mt-4 text-sm text-gray-500 bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded border border-yellow-200 dark:border-yellow-700">
+                                <i className="fas fa-info-circle mr-2"></i>
+                                <strong>Tip:</strong> You can edit any part of the application including the address format. 
+                                Change "To, The Headmaster" to "To, The Administrator" or add "Through: Headmaster" as needed.
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ============================================================
+        // MODULE 2: SALARY CALCULATOR
+        // ============================================================
+        function SalaryCalculator() {
+            const [formData, setFormData] = useState({
+                basicPay: 50000,
+                level: 'Level 10',
+                daPercent: 50,
+                hraPercent: 20,
+                medicalAllowance: 1000,
+                professionalTax: 200,
+                gpf: 5000,
+                nps: 4000,
+                incomeTax: 3000,
+                otherDeductions: 0
+            });
+
+            const [results, setResults] = useState(null);
+            const [savedRecords, setSavedRecords] = useState([]);
+
+            useEffect(() => { loadSavedRecords(); }, []);
+
+            const loadSavedRecords = async () => {
+                const records = await store.getAll('salaryRecords');
+                setSavedRecords(records);
+            };
+
+            const calculateSalary = () => {
+                const { 
+                    basicPay, daPercent, hraPercent, medicalAllowance, 
+                    professionalTax, gpf, nps, incomeTax, otherDeductions 
+                } = formData;
+
+                const da = basicPay * (daPercent / 100);
+                const hra = basicPay * (hraPercent / 100);
+                const gross = basicPay + da + hra + medicalAllowance;
+                const totalDeductions = professionalTax + gpf + nps + incomeTax + otherDeductions;
+                const net = gross - totalDeductions;
+
+                const monthly = {
+                    basicPay, da, hra, medicalAllowance,
+                    gross, professionalTax, gpf, nps, incomeTax, otherDeductions,
+                    totalDeductions, net
+                };
+
+                const annual = {
+                    ...monthly,
+                    gross: gross * 12,
+                    totalDeductions: totalDeductions * 12,
+                    net: net * 12,
+                    basicPay: basicPay * 12,
+                    da: da * 12,
+                    hra: hra * 12,
+                    medicalAllowance: medicalAllowance * 12,
+                    professionalTax: professionalTax * 12,
+                    gpf: gpf * 12,
+                    nps: nps * 12,
+                    incomeTax: incomeTax * 12,
+                    otherDeductions: otherDeductions * 12
+                };
+
+                setResults({ monthly, annual });
+            };
+
+            const handleSave = async () => {
+                if (!results) return;
+                const record = {
+                    id: generateId(),
+                    date: new Date().toISOString(),
+                    formData,
+                    results,
+                    type: 'salary'
+                };
+                await store.save('salaryRecords', record);
+                await loadSavedRecords();
+                alert('Salary record saved!');
+            };
+
+            const handleDownloadPDF = () => {
+                if (!results) return;
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFontSize(18);
+                doc.text('Salary Statement', 105, 20, { align: 'center' });
+                doc.setFontSize(12);
+                let y = 35;
+                const rows = [
+                    ['Description', 'Monthly (₹)', 'Annual (₹)'],
+                    ['Basic Pay', results.monthly.basicPay, results.annual.basicPay],
+                    ['DA', results.monthly.da, results.annual.da],
+                    ['HRA', results.monthly.hra, results.annual.hra],
+                    ['Medical Allowance', results.monthly.medicalAllowance, results.annual.medicalAllowance],
+                    ['Gross Salary', results.monthly.gross, results.annual.gross],
+                    ['Professional Tax', results.monthly.professionalTax, results.annual.professionalTax],
+                    ['GPF', results.monthly.gpf, results.annual.gpf],
+                    ['NPS', results.monthly.nps, results.annual.nps],
+                    ['Income Tax', results.monthly.incomeTax, results.annual.incomeTax],
+                    ['Other Deductions', results.monthly.otherDeductions, results.annual.otherDeductions],
+                    ['Total Deductions', results.monthly.totalDeductions, results.annual.totalDeductions],
+                    ['Net Salary', results.monthly.net, results.annual.net]
+                ];
+                doc.autoTable({
+                    head: [rows[0]],
+                    body: rows.slice(1),
+                    startY: 35,
+                    theme: 'grid'
+                });
+                doc.save('salary_statement.pdf');
+            };
+
+            const handleDownloadExcel = () => {
+                if (!results) return;
+                const data = [
+                    ['Description', 'Monthly (₹)', 'Annual (₹)'],
+                    ['Basic Pay', results.monthly.basicPay, results.annual.basicPay],
+                    ['DA', results.monthly.da, results.annual.da],
+                    ['HRA', results.monthly.hra, results.annual.hra],
+                    ['Medical Allowance', results.monthly.medicalAllowance, results.annual.medicalAllowance],
+                    ['Gross Salary', results.monthly.gross, results.annual.gross],
+                    ['Professional Tax', results.monthly.professionalTax, results.annual.professionalTax],
+                    ['GPF', results.monthly.gpf, results.annual.gpf],
+                    ['NPS', results.monthly.nps, results.annual.nps],
+                    ['Income Tax', results.monthly.incomeTax, results.annual.incomeTax],
+                    ['Other Deductions', results.monthly.otherDeductions, results.annual.otherDeductions],
+                    ['Total Deductions', results.monthly.totalDeductions, results.annual.totalDeductions],
+                    ['Net Salary', results.monthly.net, results.annual.net]
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Salary');
+                XLSX.writeFile(wb, 'salary_statement.xlsx');
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-4 sm:p-6">
+                    <h2 className="text-2xl font-bold text-[#1e3a5f] mb-6 flex items-center gap-2">
+                        <i className="fas fa-calculator"></i> Salary Calculator
+                    </h2>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                            <h3 className="text-lg font-semibold mb-4">Input Details</h3>
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-sm font-medium">Basic Pay (₹)</label>
+                                    <input type="number" value={formData.basicPay} 
+                                        onChange={(e) => setFormData({...formData, basicPay: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Level/Cell</label>
+                                    <select value={formData.level} 
+                                        onChange={(e) => setFormData({...formData, level: e.target.value})}
+                                        className="w-full p-2 border rounded">
+                                        <option>Level 10</option>
+                                        <option>Level 9</option>
+                                        <option>Level 8</option>
+                                        <option>Level 7</option>
+                                        <option>Level 6</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">DA (%)</label>
+                                    <input type="number" value={formData.daPercent} 
+                                        onChange={(e) => setFormData({...formData, daPercent: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">HRA (%)</label>
+                                    <input type="number" value={formData.hraPercent} 
+                                        onChange={(e) => setFormData({...formData, hraPercent: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Medical Allowance (₹)</label>
+                                    <input type="number" value={formData.medicalAllowance} 
+                                        onChange={(e) => setFormData({...formData, medicalAllowance: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Professional Tax (₹)</label>
+                                    <input type="number" value={formData.professionalTax} 
+                                        onChange={(e) => setFormData({...formData, professionalTax: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">GPF (₹)</label>
+                                    <input type="number" value={formData.gpf} 
+                                        onChange={(e) => setFormData({...formData, gpf: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">NPS (₹)</label>
+                                    <input type="number" value={formData.nps} 
+                                        onChange={(e) => setFormData({...formData, nps: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Income Tax (₹)</label>
+                                    <input type="number" value={formData.incomeTax} 
+                                        onChange={(e) => setFormData({...formData, incomeTax: Number(e.target.value)})}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <button onClick={calculateSalary} 
+                                    className="w-full bg-[#1e3a5f] text-white py-3 rounded-lg hover:bg-[#2a5298] font-semibold mt-2">
+                                    <i className="fas fa-calculator mr-2"></i> Calculate
+                                </button>
+                            </div>
+                        </div>
+
+                        {results && (
+                            <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                                <h3 className="text-lg font-semibold mb-4">Salary Statement</h3>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between border-b pb-1"><span>Basic Pay</span><span>{formatCurrency(results.monthly.basicPay)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>DA</span><span>{formatCurrency(results.monthly.da)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>HRA</span><span>{formatCurrency(results.monthly.hra)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Medical Allowance</span><span>{formatCurrency(results.monthly.medicalAllowance)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-green-700"><span>Gross Salary</span><span>{formatCurrency(results.monthly.gross)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 text-gray-600"><span>Professional Tax</span><span>-{formatCurrency(results.monthly.professionalTax)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 text-gray-600"><span>GPF</span><span>-{formatCurrency(results.monthly.gpf)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 text-gray-600"><span>NPS</span><span>-{formatCurrency(results.monthly.nps)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 text-gray-600"><span>Income Tax</span><span>-{formatCurrency(results.monthly.incomeTax)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 text-gray-600"><span>Other Deductions</span><span>-{formatCurrency(results.monthly.otherDeductions)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-red-700"><span>Total Deductions</span><span>{formatCurrency(results.monthly.totalDeductions)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-2xl text-[#1e3a5f]"><span>Net Salary</span><span>{formatCurrency(results.monthly.net)}</span></div>
+                                </div>
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    <button onClick={handleSave} className="px-3 py-1 bg-green-600 text-white rounded text-sm">
+                                        <i className="fas fa-save mr-1"></i> Save
+                                    </button>
+                                    <button onClick={handleDownloadPDF} className="px-3 py-1 bg-red-600 text-white rounded text-sm">
+                                        <i className="fas fa-file-pdf mr-1"></i> PDF
+                                    </button>
+                                    <button onClick={handleDownloadExcel} className="px-3 py-1 bg-blue-600 text-white rounded text-sm">
+                                        <i className="fas fa-file-excel mr-1"></i> Excel
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
-                    
-                    <div className="mt-4 text-sm text-gray-500 bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded border border-yellow-200 dark:border-yellow-700">
-                        <i className="fas fa-info-circle mr-2"></i>
-                        <strong>Tip:</strong> You can edit any part of the application including the address format. 
-                        Change "To, The Headmaster" to "To, The Administrator" or add "Through: Headmaster" as needed.
+
+                    {savedRecords.length > 0 && (
+                        <div className="mt-6 bg-white p-6 rounded-lg shadow-md">
+                            <h3 className="text-lg font-semibold mb-4">Saved Salary Records</h3>
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b">
+                                            <th className="text-left p-2">Date</th>
+                                            <th className="text-left p-2">Basic</th>
+                                            <th className="text-left p-2">Gross</th>
+                                            <th className="text-left p-2">Net</th>
+                                            <th className="text-left p-2">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {savedRecords.slice().reverse().map(record => (
+                                            <tr key={record.id} className="border-b">
+                                                <td className="p-2">{formatDate(record.date)}</td>
+                                                <td className="p-2">{formatCurrency(record.formData.basicPay)}</td>
+                                                <td className="p-2">{formatCurrency(record.results.monthly.gross)}</td>
+                                                <td className="p-2 font-bold">{formatCurrency(record.results.monthly.net)}</td>
+                                                <td className="p-2">
+                                                    <button onClick={() => {
+                                                        if(confirm('Delete this record?')) {
+                                                            store.delete('salaryRecords', record.id).then(loadSavedRecords);
+                                                        }
+                                                    }} className="text-red-600 hover:text-red-800">
+                                                        <i className="fas fa-trash"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ============================================================
+        // MODULE 3: TAX CALCULATOR & SALARY PREDICTION
+        // ============================================================
+        function TaxCalculator() {
+            const [financialYear, setFinancialYear] = useState('2024-25');
+            const [regime, setRegime] = useState('new');
+            const [salary, setSalary] = useState(600000);
+            const [otherIncome, setOtherIncome] = useState(0);
+            const [deductions, setDeductions] = useState({
+                section80C: 150000,
+                section80D: 25000,
+                section80E: 0,
+                section80G: 0,
+                section80TTA: 0
+            });
+            const [taxResult, setTaxResult] = useState(null);
+            const [historicalData, setHistoricalData] = useState([]);
+            const [prediction, setPrediction] = useState(null);
+            const chartRef = useRef(null);
+
+            useEffect(() => { loadHistoricalData(); }, []);
+
+            useEffect(() => {
+                if (taxResult && chartRef.current) {
+                    const ctx = chartRef.current.getContext('2d');
+                    if (window.myChart) window.myChart.destroy();
+                    window.myChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Old Regime', 'New Regime'],
+                            datasets: [{
+                                label: 'Tax Liability (₹)',
+                                data: [taxResult.oldTax, taxResult.newTax],
+                                backgroundColor: ['#1e3a5f', '#2a5298']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                }
+            }, [taxResult]);
+
+            const loadHistoricalData = async () => {
+                const records = await store.getAll('taxRecords');
+                setHistoricalData(records);
+            };
+
+            const calculateTax = () => {
+                let oldTax = 0, newTax = 0;
+                const totalIncome = salary + otherIncome;
+                let taxableOld = totalIncome - deductions.section80C - deductions.section80D - deductions.section80E - deductions.section80G - deductions.section80TTA;
+                if (taxableOld < 0) taxableOld = 0;
+
+                // Old Regime
+                if (taxableOld <= 250000) oldTax = 0;
+                else if (taxableOld <= 500000) oldTax = (taxableOld - 250000) * 0.05;
+                else if (taxableOld <= 1000000) oldTax = 12500 + (taxableOld - 500000) * 0.2;
+                else oldTax = 112500 + (taxableOld - 1000000) * 0.3;
+                oldTax += oldTax * 0.04;
+
+                // New Regime
+                const newTaxable = totalIncome;
+                let tempTax = 0;
+                if (newTaxable <= 300000) tempTax = 0;
+                else if (newTaxable <= 600000) tempTax = (newTaxable - 300000) * 0.05;
+                else if (newTaxable <= 900000) tempTax = 15000 + (newTaxable - 600000) * 0.1;
+                else if (newTaxable <= 1200000) tempTax = 45000 + (newTaxable - 900000) * 0.15;
+                else if (newTaxable <= 1500000) tempTax = 90000 + (newTaxable - 1200000) * 0.2;
+                else tempTax = 150000 + (newTaxable - 1500000) * 0.3;
+                newTax = tempTax + tempTax * 0.04;
+
+                const monthlyTDS_old = oldTax / 12;
+                const monthlyTDS_new = newTax / 12;
+
+                setTaxResult({
+                    totalIncome,
+                    taxableOld,
+                    oldTax,
+                    newTax,
+                    monthlyTDS_old,
+                    monthlyTDS_new,
+                    savings: oldTax - newTax,
+                    regime: regime === 'old' ? 'Old Regime' : 'New Regime',
+                    effectiveTaxRate: regime === 'old' ? (oldTax / totalIncome) * 100 : (newTax / totalIncome) * 100
+                });
+            };
+
+            const handleSaveTax = async () => {
+                if (!taxResult) return;
+                const record = {
+                    id: generateId(),
+                    financialYear,
+                    salary,
+                    otherIncome,
+                    deductions,
+                    taxResult,
+                    date: new Date().toISOString()
+                };
+                await store.save('taxRecords', record);
+                await loadHistoricalData();
+                alert('Tax record saved!');
+            };
+
+            const generatePrediction = () => {
+                const annualIncrement = 0.03;
+                const daRevision = 0.04;
+                const predictions = [];
+                let currentSalary = salary;
+                for (let year = 1; year <= 5; year++) {
+                    currentSalary += currentSalary * (annualIncrement + daRevision);
+                    predictions.push({
+                        year: `Year ${year}`,
+                        salary: currentSalary,
+                        estimatedTax: currentSalary * 0.1
+                    });
+                }
+                setPrediction(predictions);
+            };
+
+            const handleDownloadPDF = () => {
+                if (!taxResult) return;
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFontSize(18);
+                doc.text(`Income Tax Calculation - ${financialYear}`, 105, 20, { align: 'center' });
+                doc.setFontSize(12);
+                let y = 35;
+                doc.text(`Regime: ${regime === 'old' ? 'Old' : 'New'} Tax Regime`, 10, y);
+                y += 10;
+                doc.text(`Total Income: ${formatCurrency(taxResult.totalIncome)}`, 10, y);
+                y += 8;
+                doc.text(`Tax Liability: ${formatCurrency(regime === 'old' ? taxResult.oldTax : taxResult.newTax)}`, 10, y);
+                y += 8;
+                doc.text(`Monthly TDS: ${formatCurrency(regime === 'old' ? taxResult.monthlyTDS_old : taxResult.monthlyTDS_new)}`, 10, y);
+                y += 8;
+                doc.text(`Effective Tax Rate: ${taxResult.effectiveTaxRate.toFixed(2)}%`, 10, y);
+                doc.save('tax_calculation.pdf');
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-4 sm:p-6">
+                    <h2 className="text-2xl font-bold text-[#1e3a5f] mb-6 flex items-center gap-2">
+                        <i className="fas fa-chart-line"></i> Tax Calculator & Prediction
+                    </h2>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                            <h3 className="text-lg font-semibold mb-4">Tax Calculation</h3>
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-sm font-medium">Financial Year</label>
+                                    <select value={financialYear} onChange={(e) => setFinancialYear(e.target.value)}
+                                        className="w-full p-2 border rounded">
+                                        <option>2023-24</option>
+                                        <option>2024-25</option>
+                                        <option>2025-26</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Regime</label>
+                                    <select value={regime} onChange={(e) => setRegime(e.target.value)}
+                                        className="w-full p-2 border rounded">
+                                        <option value="old">Old Regime</option>
+                                        <option value="new">New Regime</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Annual Salary (₹)</label>
+                                    <input type="number" value={salary} 
+                                        onChange={(e) => setSalary(Number(e.target.value))}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium">Other Income (₹)</label>
+                                    <input type="number" value={otherIncome} 
+                                        onChange={(e) => setOtherIncome(Number(e.target.value))}
+                                        className="w-full p-2 border rounded" />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className="block text-sm font-medium">80C (₹)</label>
+                                        <input type="number" value={deductions.section80C} 
+                                            onChange={(e) => setDeductions({...deductions, section80C: Number(e.target.value)})}
+                                            className="w-full p-2 border rounded" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium">80D (₹)</label>
+                                        <input type="number" value={deductions.section80D} 
+                                            onChange={(e) => setDeductions({...deductions, section80D: Number(e.target.value)})}
+                                            className="w-full p-2 border rounded" />
+                                    </div>
+                                </div>
+                                <button onClick={calculateTax} 
+                                    className="w-full bg-[#1e3a5f] text-white py-3 rounded-lg hover:bg-[#2a5298] font-semibold">
+                                    <i className="fas fa-calculator mr-2"></i> Calculate Tax
+                                </button>
+                            </div>
+                        </div>
+
+                        {taxResult && (
+                            <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                                <h3 className="text-lg font-semibold mb-4">Tax Results</h3>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between border-b pb-1"><span>Total Income</span><span>{formatCurrency(taxResult.totalIncome)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Taxable Income</span><span>{formatCurrency(taxResult.taxableOld || taxResult.totalIncome)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-red-600"><span>Old Regime Tax</span><span>{formatCurrency(taxResult.oldTax)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-green-600"><span>New Regime Tax</span><span>{formatCurrency(taxResult.newTax)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Monthly TDS (Old)</span><span>{formatCurrency(taxResult.monthlyTDS_old)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Monthly TDS (New)</span><span>{formatCurrency(taxResult.monthlyTDS_new)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold"><span>Savings (Old - New)</span><span className={taxResult.savings > 0 ? 'text-green-600' : 'text-red-600'}>
+                                        {formatCurrency(taxResult.savings)}
+                                    </span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Effective Rate</span><span>{taxResult.effectiveTaxRate.toFixed(2)}%</span></div>
+                                </div>
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    <button onClick={handleSaveTax} className="px-3 py-1 bg-green-600 text-white rounded text-sm">
+                                        <i className="fas fa-save mr-1"></i> Save
+                                    </button>
+                                    <button onClick={handleDownloadPDF} className="px-3 py-1 bg-red-600 text-white rounded text-sm">
+                                        <i className="fas fa-file-pdf mr-1"></i> PDF
+                                    </button>
+                                </div>
+                                <div className="mt-4 h-40">
+                                    <canvas ref={chartRef}></canvas>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="mt-6 bg-white p-6 rounded-lg shadow-md">
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                            <i className="fas fa-rocket"></i> Salary Prediction
+                        </h3>
+                        <div className="flex gap-4 mb-4">
+                            <button onClick={generatePrediction} className="px-4 py-2 bg-[#1e3a5f] text-white rounded hover:bg-[#2a5298]">
+                                <i className="fas fa-chart-bar mr-2"></i> Generate 5-Year Prediction
+                            </button>
+                        </div>
+                        {prediction && (
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b">
+                                            <th className="text-left p-2">Year</th>
+                                            <th className="text-left p-2">Predicted Salary</th>
+                                            <th className="text-left p-2">Estimated Tax</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {prediction.map((p, idx) => (
+                                            <tr key={idx} className="border-b">
+                                                <td className="p-2">{p.year}</td>
+                                                <td className="p-2 font-bold text-[#1e3a5f]">{formatCurrency(p.salary)}</td>
+                                                <td className="p-2">{formatCurrency(p.estimatedTax)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {historicalData.length > 0 && (
+                        <div className="mt-6 bg-white p-6 rounded-lg shadow-md">
+                            <h3 className="text-lg font-semibold mb-4">Historical Tax Records</h3>
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b">
+                                            <th className="text-left p-2">Year</th>
+                                            <th className="text-left p-2">Income</th>
+                                            <th className="text-left p-2">Old Tax</th>
+                                            <th className="text-left p-2">New Tax</th>
+                                            <th className="text-left p-2">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {historicalData.slice().reverse().map(record => (
+                                            <tr key={record.id} className="border-b">
+                                                <td className="p-2">{record.financialYear}</td>
+                                                <td className="p-2">{formatCurrency(record.salary)}</td>
+                                                <td className="p-2">{formatCurrency(record.taxResult.oldTax)}</td>
+                                                <td className="p-2">{formatCurrency(record.taxResult.newTax)}</td>
+                                                <td className="p-2">
+                                                    <button onClick={() => {
+                                                        if(confirm('Delete this record?')) {
+                                                            store.delete('taxRecords', record.id).then(loadHistoricalData);
+                                                        }
+                                                    }} className="text-red-600 hover:text-red-800">
+                                                        <i className="fas fa-trash"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ============================================================
+        // MODULE 4: BENEFITS CALCULATOR (10, 18, 20 years)
+        // ============================================================
+        function BenefitsCalculator() {
+            const [serviceYears, setServiceYears] = useState(10);
+            const [basicPay, setBasicPay] = useState(50000);
+            const [benefits, setBenefits] = useState(null);
+            const [savedBenefits, setSavedBenefits] = useState([]);
+
+            useEffect(() => { loadSavedBenefits(); }, []);
+
+            const loadSavedBenefits = async () => {
+                const records = await store.getAll('benefits');
+                setSavedBenefits(records);
+            };
+
+            const calculateBenefits = () => {
+                const da = basicPay * 0.50;
+                const hra = basicPay * 0.20;
+                const grossPay = basicPay + da + hra;
+
+                let gratuity = 0, pension = 0, leaveEncashment = 0, commutation = 0, additionalBenefit = 0;
+
+                if (serviceYears >= 10) {
+                    gratuity = basicPay * 10 * 0.5;
+                    pension = grossPay * 0.4;
+                    leaveEncashment = basicPay * 0.3;
+                }
+                if (serviceYears >= 18) {
+                    gratuity = basicPay * 18 * 0.6;
+                    pension = grossPay * 0.5;
+                    leaveEncashment = basicPay * 0.5;
+                    commutation = pension * 0.4;
+                }
+                if (serviceYears >= 20) {
+                    gratuity = basicPay * 20 * 0.7;
+                    pension = grossPay * 0.6;
+                    leaveEncashment = basicPay * 0.7;
+                    commutation = pension * 0.4;
+                    additionalBenefit = basicPay * 0.2;
+                }
+
+                const familyPension = pension * 0.3;
+                const totalBenefit = gratuity + pension + leaveEncashment + commutation + additionalBenefit;
+
+                setBenefits({
+                    serviceYears,
+                    basicPay,
+                    grossPay,
+                    gratuity,
+                    pension,
+                    leaveEncashment,
+                    commutation,
+                    additionalBenefit,
+                    familyPension,
+                    totalBenefit,
+                    monthlyPension: pension / 12,
+                    yearlyPension: pension
+                });
+            };
+
+            const handleSave = async () => {
+                if (!benefits) return;
+                const record = {
+                    id: generateId(),
+                    date: new Date().toISOString(),
+                    serviceYears,
+                    basicPay,
+                    benefits,
+                    type: 'benefits'
+                };
+                await store.save('benefits', record);
+                await loadSavedBenefits();
+                alert('Benefits record saved successfully!');
+            };
+
+            const handleDownloadPDF = () => {
+                if (!benefits) return;
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFontSize(18);
+                doc.text('West Bengal Teacher Benefits Statement', 105, 20, { align: 'center' });
+                doc.setFontSize(12);
+                let y = 35;
+                doc.text(`Service Years: ${benefits.serviceYears} years`, 10, y);
+                y += 10;
+                doc.text(`Basic Pay: ${formatCurrency(benefits.basicPay)}`, 10, y);
+                y += 8;
+                doc.text(`Gross Pay: ${formatCurrency(benefits.grossPay)}`, 10, y);
+                y += 15;
+                doc.text('BENEFITS BREAKDOWN:', 10, y);
+                y += 10;
+                const rows = [
+                    ['Benefit Type', 'Amount (₹)'],
+                    ['Gratuity', benefits.gratuity],
+                    ['Pension (Annual)', benefits.pension],
+                    ['Leave Encashment', benefits.leaveEncashment],
+                    ['Commutation', benefits.commutation],
+                    ['Additional Benefit', benefits.additionalBenefit],
+                    ['Family Pension', benefits.familyPension],
+                    ['TOTAL BENEFITS', benefits.totalBenefit]
+                ];
+                doc.autoTable({
+                    head: [rows[0]],
+                    body: rows.slice(1),
+                    startY: y,
+                    theme: 'grid'
+                });
+                doc.save('benefits_statement.pdf');
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-4 sm:p-6">
+                    <h2 className="text-2xl font-bold text-[#1e3a5f] mb-6 flex items-center gap-2">
+                        <i className="fas fa-gift"></i> Retirement Benefits Calculator
+                    </h2>
+                    <div className="mb-4 bg-blue-50 dark:bg-blue-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-700">
+                        <p className="text-sm text-blue-800 dark:text-blue-200">
+                            <i className="fas fa-info-circle mr-2"></i>
+                            Calculate benefits for 10, 18, and 20 years of service as per West Bengal Government rules.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                            <h3 className="text-lg font-semibold mb-4">Input Details</h3>
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Years of Service</label>
+                                    <select value={serviceYears} onChange={(e) => setServiceYears(Number(e.target.value))}
+                                        className="w-full p-2 border rounded mt-1">
+                                        <option value={10}>10 Years</option>
+                                        <option value={18}>18 Years</option>
+                                        <option value={20}>20 Years</option>
+                                        <option value={25}>25 Years</option>
+                                        <option value={30}>30 Years</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Basic Pay (₹)</label>
+                                    <input type="number" value={basicPay} 
+                                        onChange={(e) => setBasicPay(Number(e.target.value))}
+                                        className="w-full p-2 border rounded mt-1" />
+                                </div>
+                                <button onClick={calculateBenefits} 
+                                    className="w-full bg-[#1e3a5f] text-white py-3 rounded-lg hover:bg-[#2a5298] font-semibold mt-2">
+                                    <i className="fas fa-calculator mr-2"></i> Calculate Benefits
+                                </button>
+                            </div>
+                            <div className="mt-4 bg-yellow-50 dark:bg-yellow-900/30 p-3 rounded-lg border border-yellow-200 dark:border-yellow-700">
+                                <h4 className="text-sm font-semibold text-yellow-800 dark:text-yellow-200">Eligibility Criteria:</h4>
+                                <ul className="text-xs text-yellow-700 dark:text-yellow-300 mt-1 space-y-1">
+                                    <li>• 10 Years: Gratuity + Pension + Leave Encashment</li>
+                                    <li>• 18 Years: Enhanced benefits + Commutation</li>
+                                    <li>• 20 Years: Maximum benefits + Additional bonus</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        {benefits && (
+                            <div className="bg-white p-6 rounded-lg shadow-md gov-card">
+                                <h3 className="text-lg font-semibold mb-4">Benefits Summary</h3>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between border-b pb-1"><span>Years of Service</span><span className="font-bold">{benefits.serviceYears} years</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Basic Pay</span><span>{formatCurrency(benefits.basicPay)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Gross Pay (with DA+HRA)</span><span className="font-bold text-blue-600">{formatCurrency(benefits.grossPay)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Gratuity</span><span className="text-green-600">{formatCurrency(benefits.gratuity)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Annual Pension</span><span className="text-green-600">{formatCurrency(benefits.pension)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Monthly Pension</span><span>{formatCurrency(benefits.monthlyPension)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Leave Encashment</span><span className="text-green-600">{formatCurrency(benefits.leaveEncashment)}</span></div>
+                                    <div className="flex justify-between border-b pb-1"><span>Commutation</span><span className="text-green-600">{formatCurrency(benefits.commutation)}</span></div>
+                                    {benefits.additionalBenefit > 0 && (
+                                        <div className="flex justify-between border-b pb-1"><span>Additional Benefit (20+ yrs)</span><span className="text-purple-600">{formatCurrency(benefits.additionalBenefit)}</span></div>
+                                    )}
+                                    <div className="flex justify-between border-b pb-1"><span>Family Pension (30%)</span><span>{formatCurrency(benefits.familyPension)}</span></div>
+                                    <div className="flex justify-between border-b pb-1 font-bold text-2xl text-[#1e3a5f] mt-2">
+                                        <span>Total Benefit</span>
+                                        <span>{formatCurrency(benefits.totalBenefit)}</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    <button onClick={handleSave} className="px-3 py-1 bg-green-600 text-white rounded text-sm">
+                                        <i className="fas fa-save mr-1"></i> Save
+                                    </button>
+                                    <button onClick={handleDownloadPDF} className="px-3 py-1 bg-red-600 text-white rounded text-sm">
+                                        <i className="fas fa-file-pdf mr-1"></i> PDF
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {savedBenefits.length > 0 && (
+                        <div className="mt-6 bg-white p-6 rounded-lg shadow-md">
+                            <h3 className="text-lg font-semibold mb-4">Saved Benefits Records</h3>
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full text-sm">
+                                    <thead>
+                                        <tr className="border-b">
+                                            <th className="text-left p-2">Date</th>
+                                            <th className="text-left p-2">Service Years</th>
+                                            <th className="text-left p-2">Basic Pay</th>
+                                            <th className="text-left p-2">Total Benefit</th>
+                                            <th className="text-left p-2">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {savedBenefits.slice().reverse().map(record => (
+                                            <tr key={record.id} className="border-b">
+                                                <td className="p-2">{formatDate(record.date)}</td>
+                                                <td className="p-2">{record.serviceYears} years</td>
+                                                <td className="p-2">{formatCurrency(record.basicPay)}</td>
+                                                <td className="p-2 font-bold text-[#1e3a5f]">{formatCurrency(record.benefits.totalBenefit)}</td>
+                                                <td className="p-2">
+                                                    <button onClick={() => {
+                                                        if(confirm('Delete this record?')) {
+                                                            store.delete('benefits', record.id).then(loadSavedBenefits);
+                                                        }
+                                                    }} className="text-red-600 hover:text-red-800">
+                                                        <i className="fas fa-trash"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // ============================================================
+        // MAIN APP - DASHBOARD
+        // ============================================================
+        function Dashboard() {
+            const [darkMode, setDarkMode] = useState(false);
+            const navigate = useNavigate();
+
+            useEffect(() => {
+                const saved = localStorage.getItem('wb_theme');
+                if (saved === 'dark') {
+                    setDarkMode(true);
+                    document.body.classList.add('dark-mode');
+                }
+            }, []);
+
+            const toggleTheme = () => {
+                setDarkMode(!darkMode);
+                document.body.classList.toggle('dark-mode');
+                localStorage.setItem('wb_theme', darkMode ? 'light' : 'dark');
+            };
+
+            return (
+                <div className={`min-h-screen ${darkMode ? 'dark-mode' : ''}`}>
+                    <header className="gov-bg text-white shadow-lg">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center">
+                            <div className="flex items-center gap-3">
+                                <i className="fas fa-graduation-cap text-3xl"></i>
+                                <div>
+                                    <h1 className="text-xl font-bold">WB Teacher Utility</h1>
+                                    <p className="text-xs opacity-80">West Bengal School Teachers</p>
+                                </div>
+                            </div>
+                            <div className="flex gap-3">
+                                <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-white/20 transition">
+                                    <i className={`fas ${darkMode ? 'fa-sun' : 'fa-moon'}`}></i>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <nav className="bg-gray-100 dark:bg-gray-800 shadow-sm no-print">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap gap-2">
+                            <button onClick={() => navigate('/')} className="px-4 py-2 bg-[#1e3a5f] text-white rounded-lg text-sm">
+                                <i className="fas fa-home mr-1"></i> Dashboard
+                            </button>
+                        </div>
+                    </nav>
+
+                    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+                        <Routes>
+                            <Route path="/" element={<DashboardContent />} />
+                            <Route path="/applications" element={<ApplicationCreator />} />
+                            <Route path="/salary" element={<SalaryCalculator />} />
+                            <Route path="/tax" element={<TaxCalculator />} />
+                            <Route path="/benefits" element={<BenefitsCalculator />} />
+                        </Routes>
+                    </main>
+
+                    <footer className="bg-gray-100 dark:bg-gray-800 py-4 text-center text-sm no-print">
+                        <p>© {new Date().getFullYear()} WB Teacher Utility - PWA</p>
+                        <p className="text-xs opacity-60">Made for West Bengal School Teachers</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        function DashboardContent() {
+            const navigate = useNavigate();
+            return (
+                <div>
+                    <h2 className="text-2xl font-bold text-[#1e3a5f] dark:text-white mb-6">Dashboard</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div onClick={() => navigate('/applications')} 
+                            className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg gov-card module-btn cursor-pointer hover:shadow-xl">
+                            <div className="text-4xl text-[#1e3a5f] mb-3"><i className="fas fa-file-alt"></i></div>
+                            <h3 className="text-lg font-bold">Application Creator</h3>
+                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Generate professional applications including Child Care Leave</p>
+                            <span className="inline-block mt-4 text-[#1e3a5f] text-sm font-semibold">Open →</span>
+                        </div>
+
+                        <div onClick={() => navigate('/salary')} 
+                            className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg gov-card module-btn cursor-pointer hover:shadow-xl">
+                            <div className="text-4xl text-[#1e3a5f] mb-3"><i className="fas fa-calculator"></i></div>
+                            <h3 className="text-lg font-bold">Salary Calculator</h3>
+                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Calculate monthly & annual salary with all deductions</p>
+                            <span className="inline-block mt-4 text-[#1e3a5f] text-sm font-semibold">Open →</span>
+                        </div>
+
+                        <div onClick={() => navigate('/tax')} 
+                            className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg gov-card module-btn cursor-pointer hover:shadow-xl">
+                            <div className="text-4xl text-[#1e3a5f] mb-3"><i className="fas fa-chart-line"></i></div>
+                            <h3 className="text-lg font-bold">Tax Calculator & Prediction</h3>
+                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Compare Old vs New tax regimes, predict salary growth</p>
+                            <span className="inline-block mt-4 text-[#1e3a5f] text-sm font-semibold">Open →</span>
+                        </div>
+
+                        <div onClick={() => navigate('/benefits')} 
+                            className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg gov-card module-btn cursor-pointer hover:shadow-xl border-l-4 border-yellow-500">
+                            <div className="text-4xl text-yellow-500 mb-3"><i className="fas fa-gift"></i></div>
+                            <h3 className="text-lg font-bold">Benefits Calculator <span className="benefit-badge">NEW</span></h3>
+                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">Calculate 10, 18, 20 year retirement benefits</p>
+                            <span className="inline-block mt-4 text-[#1e3a5f] text-sm font-semibold">Open →</span>
+                        </div>
                     </div>
                 </div>
-            )}
-        </div>
-    );
-}
+            );
+        }
+
+        // ============================================================
+        // RENDER
+        // ============================================================
+        const App = () => (
+            <HashRouter>
+                <Dashboard />
+            </HashRouter>
+        );
+
+        ReactDOM.createRoot(document.getElementById('app')).render(<App />);
+    </script>
+</body>
+    </html>
